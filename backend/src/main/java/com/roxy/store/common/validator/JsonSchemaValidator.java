@@ -26,7 +26,7 @@ public class JsonSchemaValidator {
      */
     public void validate(String json, String schemaPath) {
         try {
-            JsonNode jsonNode = objectMapper.readTree(json);
+            JsonNode jsonNode = objectMapper.readTree(stripUtf8Bom(json));
             JsonSchema schema = loadSchema(schemaPath);
 
             Set<ValidationMessage> errors = schema.validate(jsonNode);
@@ -41,6 +41,13 @@ public class JsonSchemaValidator {
             log.error("Schema 校验异常", e);
             throw new RuntimeException("Schema 校验失败: " + e.getMessage());
         }
+    }
+
+    private String stripUtf8Bom(String json) {
+        if (json != null && !json.isEmpty() && json.charAt(0) == '\uFEFF') {
+            return json.substring(1);
+        }
+        return json;
     }
 
     /**

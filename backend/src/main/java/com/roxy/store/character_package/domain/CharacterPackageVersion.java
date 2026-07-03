@@ -41,7 +41,7 @@ public class CharacterPackageVersion {
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
 
-    @Column(nullable = false, unique = true, name = "file_sha256", length = 64)
+    @Column(nullable = false, unique = true, name = "file_sha256", length = 64, columnDefinition = "char(64)")
     private String fileSha256;
 
     @Column(nullable = false, name = "file_size")

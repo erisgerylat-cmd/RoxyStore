@@ -1,6 +1,7 @@
 package com.roxy.store.character_package.domain;
 
 import com.roxy.store.user.domain.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -42,6 +43,7 @@ public class CharacterPackage {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id", insertable = false, updatable = false)
+    @JsonIgnore
     private User owner;
 
     @Column(name = "latest_version_id")

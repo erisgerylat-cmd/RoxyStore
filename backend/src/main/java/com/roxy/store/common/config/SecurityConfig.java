@@ -4,6 +4,7 @@ import com.roxy.store.auth.filter.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -43,9 +44,15 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/auth/register",
                     "/auth/login",
-                    "/auth/refresh",
+                    "/auth/refresh"
+                ).permitAll()
+                .requestMatchers(HttpMethod.GET,
                     "/packages",
-                    "/packages/*"
+                    "/packages/{name}",
+                    "/packages/{name}/versions"
+                ).permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/packages/{name}/versions/{version}/download"
                 ).permitAll()
                 // 其他接口需要认证
                 .anyRequest().authenticated()

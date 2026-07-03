@@ -20,13 +20,19 @@ public class CharacterPackageController {
     private final CharacterPackageService packageService;
 
     @GetMapping
-    @Operation(summary = "查询角色包列表", description = "分页查询角色包列表，支持排序")
+    @Operation(summary = "查询角色包列表", description = "分页查询角色包列表，支持关键词搜索和排序")
     public ApiResponse<Page<PackageListItem>> listPackages(
+            @Parameter(description = "搜索关键词") @RequestParam(required = false) String q,
             @Parameter(description = "页码，从 0 开始") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "每页数量") @RequestParam(defaultValue = "20") int size,
-            @Parameter(description = "排序字段") @RequestParam(required = false) String sortBy
+            @Parameter(description = "排序字段: totalDownloads / ratingAvg / createdAt") @RequestParam(required = false) String sort
     ) {
-        Page<PackageListItem> packages = packageService.listPackages(page, size, sortBy);
+        Page<PackageListItem> packages;
+        if (q != null && !q.isBlank()) {
+            packages = packageService.searchPackages(q, page, size, sort);
+        } else {
+            packages = packageService.listPackages(page, size, sort);
+        }
         return ApiResponse.success(packages);
     }
 

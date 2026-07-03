@@ -29,6 +29,15 @@ public class CharacterPackageService {
     }
 
     @Transactional(readOnly = true)
+    public Page<PackageListItem> searchPackages(String query, int page, int size, String sortBy) {
+        Sort sort = Sort.by(Sort.Direction.DESC, sortBy != null ? sortBy : "totalDownloads");
+        Pageable pageable = PageRequest.of(page, size, sort);
+
+        return packageRepository.searchByQuery(query, pageable)
+                .map(this::convertToListItem);
+    }
+
+    @Transactional(readOnly = true)
     public Optional<CharacterPackage> findByName(String name) {
         return packageRepository.findByName(name);
     }

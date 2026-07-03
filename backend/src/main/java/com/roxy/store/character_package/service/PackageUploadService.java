@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.roxy.store.character_package.domain.CharacterPackage;
 import com.roxy.store.character_package.domain.CharacterPackageVersion;
 import com.roxy.store.character_package.domain.Manifest;
+import com.roxy.store.character_package.dto.ExtensionSummary;
 import com.roxy.store.character_package.dto.UploadResponse;
 import com.roxy.store.character_package.repository.CharacterPackageRepository;
 import com.roxy.store.character_package.repository.CharacterPackageVersionRepository;
+import com.roxy.store.character_package.util.ExtensionDetector;
+import com.roxy.store.character_package.util.PackagePathValidator;
 import com.roxy.store.common.validator.JsonSchemaValidator;
+import com.roxy.store.storage.MinioStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.MessageDigest;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -31,6 +36,8 @@ public class PackageUploadService {
     private final CharacterPackageVersionRepository versionRepository;
     private final JsonSchemaValidator schemaValidator;
     private final ObjectMapper objectMapper;
+    private final MinioStorageService storageService;
+    private final SecurityScanService securityScanService;
 
     @Transactional
     public UploadResponse uploadPackage(MultipartFile file, Long userId) {
@@ -54,29 +61,43 @@ public class PackageUploadService {
                 // 4. 安全解压
                 extractZip(file, tempDir);
 
-                // 5. 读取并校验 manifest.json
-                String manifestContent = readFile(tempDir.resolve("manifest.json"));
+                // 5. 定位包根目录
+                Path pkgRoot = locatePackageRoot(tempDir);
+                log.info("包根目录: {}", pkgRoot);
+
+                // 6. 读取并校验 manifest.json
+                String manifestContent = readFile(pkgRoot.resolve("manifest.json"));
                 schemaValidator.validate(manifestContent, "schemas/character-package-manifest.schema.json");
 
                 Manifest manifest = objectMapper.readValue(manifestContent, Manifest.class);
 
-                // 6. 读取并校验 character.json
-                String characterPath = manifest.getContributes() != null && manifest.getContributes().getCharacter() != null
-                        ? manifest.getContributes().getCharacter()
-                        : "character.json";
-                String characterContent = readFile(tempDir.resolve(characterPath));
+                // 7. 定位 character.json 入口
+                String characterPath = resolveCharacterEntry(manifest);
+                Path characterFile = PackagePathValidator.resolvePackagePath(pkgRoot, characterPath);
+                String characterContent = readFile(characterFile);
                 schemaValidator.validate(characterContent, "schemas/character.schema.json");
 
-                // 7. 创建或获取 CharacterPackage
+                // 8. 扩展检测
+                ExtensionSummary extensionSummary = ExtensionDetector.detect(characterContent);
+                log.info("扩展摘要: hooks={}, workflows={}, prompts={}, tools={}, risk={}",
+                        extensionSummary.isHasHooks(), extensionSummary.isHasWorkflows(),
+                        extensionSummary.isHasPrompts(), extensionSummary.isHasTools(),
+                        extensionSummary.getRiskLevel());
+
+                // 9. 校验扩展引用路径安全
+                List<String> extensionPaths = ExtensionDetector.collectExtensionPaths(extensionSummary);
+                PackagePathValidator.validatePaths(extensionPaths);
+
+                // 10. 创建或获取 CharacterPackage
                 CharacterPackage pkg = packageRepository.findByName(manifest.getName())
                         .orElseGet(() -> createPackage(manifest, userId));
 
-                // 8. 检查版本是否已存在
+                // 11. 检查版本是否已存在
                 if (versionRepository.existsByPackageIdAndVersion(pkg.getId(), manifest.getVersion())) {
                     throw new RuntimeException("版本 " + manifest.getVersion() + " 已存在");
                 }
 
-                // 9. 创建 CharacterPackageVersion
+                // 12. 创建 CharacterPackageVersion
                 CharacterPackageVersion version = new CharacterPackageVersion();
                 version.setPackageId(pkg.getId());
                 version.setVersion(manifest.getVersion());
@@ -94,13 +115,32 @@ public class PackageUploadService {
 
                 version = versionRepository.save(version);
 
-                // 10. 构建响应
+                // 13. 上传文件到 MinIO private bucket
+                String objectKey = version.getObjectKey();
+                log.info("上传文件到 MinIO: {}", objectKey);
+                storageService.uploadFile(objectKey, file);
+
+                // 14. 触发安全扫描（异步）
+                log.info("触发安全扫描: versionId={}", version.getId());
+                try {
+                    securityScanService.scanPackageVersion(version.getId());
+                } catch (Exception e) {
+                    log.error("安全扫描触发失败: versionId={}", version.getId(), e);
+                    // 扫描失败不阻断上传流程
+                }
+
+                // 15. 构建响应
                 UploadResponse response = new UploadResponse();
                 response.setVersionId(version.getId());
                 response.setStatus("UPLOADED");
                 response.setMessage("上传成功，等待扫描");
                 response.setPackageName(manifest.getName());
                 response.setVersion(manifest.getVersion());
+                response.setRiskLevel(extensionSummary.getRiskLevel().name());
+                response.setHasHooks(extensionSummary.isHasHooks());
+                response.setHasWorkflows(extensionSummary.isHasWorkflows());
+                response.setHasPrompts(extensionSummary.isHasPrompts());
+                response.setHasTools(extensionSummary.isHasTools());
 
                 return response;
 
@@ -109,10 +149,50 @@ public class PackageUploadService {
                 deleteDirectory(tempDir.toFile());
             }
 
+        } catch (SecurityException e) {
+            log.warn("安全校验失败: {}", e.getMessage());
+            throw new RuntimeException("安全校验失败: " + e.getMessage(), e);
         } catch (Exception e) {
             log.error("上传失败", e);
             throw new RuntimeException("上传失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 定位包根目录（manifest.json 在根目录或唯一顶层目录内）
+     */
+    private Path locatePackageRoot(Path tempDir) throws IOException {
+        Path directManifest = tempDir.resolve("manifest.json");
+        if (Files.exists(directManifest)) {
+            return tempDir;
+        }
+
+        // 查找唯一顶层目录内的 manifest.json
+        File[] topLevel = tempDir.toFile().listFiles(File::isDirectory);
+        if (topLevel != null && topLevel.length == 1) {
+            Path nested = topLevel[0].toPath().resolve("manifest.json");
+            if (Files.exists(nested)) {
+                return topLevel[0].toPath();
+            }
+        }
+
+        throw new FileNotFoundException("找不到 manifest.json（应在包根目录或唯一顶层目录）");
+    }
+
+    /**
+     * 解析 character.json 入口路径
+     * 优先级: manifest.contributes.character > manifest.main > "character.json"
+     */
+    private String resolveCharacterEntry(Manifest manifest) {
+        if (manifest.getContributes() != null
+                && manifest.getContributes().getCharacter() != null
+                && !manifest.getContributes().getCharacter().isBlank()) {
+            return manifest.getContributes().getCharacter();
+        }
+        if (manifest.getMain() != null && !manifest.getMain().isBlank()) {
+            return manifest.getMain();
+        }
+        return "character.json";
     }
 
     private void validateFile(MultipartFile file) {
@@ -125,9 +205,9 @@ public class PackageUploadService {
             throw new RuntimeException("文件必须是 .roxychar 格式");
         }
 
-        // 20MB 限制
-        if (file.getSize() > 20 * 1024 * 1024) {
-            throw new RuntimeException("文件大小不能超过 20MB");
+        // 50MB 限制（与计划一致）
+        if (file.getSize() > 50L * 1024 * 1024) {
+            throw new RuntimeException("文件大小不能超过 50MB");
         }
     }
 
@@ -149,9 +229,11 @@ public class PackageUploadService {
     }
 
     private void extractZip(MultipartFile file, Path targetDir) throws IOException {
+        long totalSize = 0;
+        int fileCount = 0;
+
         try (ZipInputStream zis = new ZipInputStream(file.getInputStream())) {
             ZipEntry entry;
-            int fileCount = 0;
 
             while ((entry = zis.getNextEntry()) != null) {
                 if (++fileCount > 500) {
@@ -160,20 +242,20 @@ public class PackageUploadService {
 
                 String name = entry.getName();
 
-                // Zip Slip 防护
+                // Zip Slip 防护：解析后路径必须在 targetDir 内
                 Path targetPath = targetDir.resolve(name).normalize();
                 if (!targetPath.startsWith(targetDir.normalize())) {
-                    throw new RuntimeException("检测到 Zip Slip 攻击: " + name);
+                    throw new SecurityException("检测到 Zip Slip 攻击: " + name);
                 }
 
                 // 禁止绝对路径
                 if (Paths.get(name).isAbsolute()) {
-                    throw new RuntimeException("禁止绝对路径: " + name);
+                    throw new SecurityException("禁止绝对路径: " + name);
                 }
 
                 // 禁止 .. 路径
                 if (name.contains("..")) {
-                    throw new RuntimeException("禁止 .. 路径: " + name);
+                    throw new SecurityException("禁止 .. 路径: " + name);
                 }
 
                 if (entry.isDirectory()) {
@@ -185,6 +267,10 @@ public class PackageUploadService {
                         int len;
                         while ((len = zis.read(buffer)) > 0) {
                             fos.write(buffer, 0, len);
+                            totalSize += len;
+                            if (totalSize > 50L * 1024 * 1024) {
+                                throw new RuntimeException("解压后总大小超过限制 (50MB)");
+                            }
                         }
                     }
                 }
@@ -196,7 +282,14 @@ public class PackageUploadService {
         if (!Files.exists(path)) {
             throw new FileNotFoundException("文件不存在: " + path.getFileName());
         }
-        return Files.readString(path);
+        return stripUtf8Bom(Files.readString(path));
+    }
+
+    private String stripUtf8Bom(String content) {
+        if (content != null && !content.isEmpty() && content.charAt(0) == '﻿') {
+            return content.substring(1);
+        }
+        return content;
     }
 
     private CharacterPackage createPackage(Manifest manifest, Long userId) {
