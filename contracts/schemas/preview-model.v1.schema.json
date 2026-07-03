@@ -1,0 +1,93 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://roxycode.dev/schemas/preview-model.v1.json",
+  "title": "RoxyCode Character Preview Model",
+  "description": "preview-model.v1 — 由后端从 character.json 生成的安全预览模型。前端只渲染此结构，不直接解释 character.json，避免暴露 hooks/extensions 原文或执行模板函数。",
+  "type": "object",
+  "required": ["theme", "splash", "statusSamples"],
+  "additionalProperties": false,
+  "properties": {
+    "theme": {
+      "type": "object",
+      "required": ["primary", "secondary", "accent", "dim", "error", "success"],
+      "additionalProperties": false,
+      "properties": {
+        "primary":   { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "secondary": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "accent":    { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "dim":       { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "error":     { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "success":   { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      }
+    },
+    "splash": {
+      "type": "object",
+      "required": ["tagline", "welcome"],
+      "additionalProperties": false,
+      "properties": {
+        "asciiArt": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "启动画面 ASCII Art 行数组"
+        },
+        "tagline": { "type": "string" },
+        "welcome": { "type": "string" }
+      }
+    },
+    "companion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "kind": { "type": "string" },
+        "art":  {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "idleLines": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "statusSamples": {
+      "type": "object",
+      "description": "模板字符串已完成渲染的状态文本示例，前端直接展示",
+      "required": ["thinking", "reading", "running", "done"],
+      "additionalProperties": true,
+      "properties": {
+        "thinking": { "type": "string" },
+        "reading":  { "type": "string", "description": "如：翻阅 src/index.ts" },
+        "running":  { "type": "string", "description": "如：运行 pnpm test" },
+        "done":     { "type": "string" }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "description": "行为画像摘要，用于商城筛选展示",
+      "additionalProperties": false,
+      "properties": {
+        "explanationStyle": {
+          "type": "string",
+          "enum": ["concise", "structured", "teaching", "deep", "playful"]
+        },
+        "riskPreference": {
+          "type": "string",
+          "enum": ["conservative", "balanced", "bold"]
+        },
+        "reviewFocus": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": ["lite", "economic", "standard", "ultimate"]
+        }
+      }
+    },
+    "easterEggSample": {
+      "type": "string",
+      "description": "从 easterEggs.startup 随机抽取的一条台词"
+    }
+  }
+}

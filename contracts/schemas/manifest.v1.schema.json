@@ -1,0 +1,215 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://roxycode.dev/schemas/manifest.v1.json",
+  "title": "RoxyCode Character Package Manifest",
+  "description": "manifest.json 规范 v1.0，与 RoxyCode ManifestSchema (src/aesthetic/character/CharacterSchema.ts) 完全对齐",
+  "type": "object",
+  "required": ["name", "version", "displayName", "description", "author"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri",
+      "description": "JSON Schema 地址"
+    },
+    "name": {
+      "type": "string",
+      "description": "全局唯一包名，kebab-case，3-50 个字符。直接映射到商城包名，无需单独 slug 字段。",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "minLength": 3,
+      "maxLength": 50,
+      "examples": ["roxy-sensei", "eris-warrior", "my-custom-char"]
+    },
+    "version": {
+      "type": "string",
+      "description": "语义化版本号 (SemVer)，支持预发布标识和 build metadata",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+      "examples": ["1.0.0", "1.2.3-beta.1", "2.0.0+build.20260703"]
+    },
+    "displayName": {
+      "type": "string",
+      "description": "面向用户展示的名称，可使用中文，1-100 个字符",
+      "minLength": 1,
+      "maxLength": 100,
+      "examples": ["洛琪希老师", "艾丽丝战士", "My Custom Character"]
+    },
+    "description": {
+      "type": "string",
+      "description": "一句话说明角色定位和使用场景，10-500 个字符",
+      "minLength": 10,
+      "maxLength": 500
+    },
+    "author": {
+      "type": "object",
+      "description": "作者信息",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "作者名称"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "作者邮箱（可选）"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "description": "作者主页（可选）"
+        }
+      }
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "description": "许可证标识，推荐使用 SPDX 标识符",
+      "examples": ["MIT", "Apache-2.0", "CC-BY-4.0", "CC-BY-NC-4.0"]
+    },
+    "repository": {
+      "type": "object",
+      "description": "源码仓库信息（可选）",
+      "required": ["type", "url"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "examples": ["git", "svn"]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "keywords": {
+      "type": "array",
+      "description": "关键词列表，用于搜索，最多 20 个",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "examples": [["anime", "teacher", "mushoku-tensei"]]
+    },
+    "categories": {
+      "type": "array",
+      "description": "分类列表，最多 5 个",
+      "maxItems": 5,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "examples": [["anime", "teaching"]]
+    },
+    "engines": {
+      "type": "object",
+      "description": "兼容性要求",
+      "additionalProperties": false,
+      "properties": {
+        "roxycode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "RoxyCode 版本范围，使用 semver 范围语法",
+          "examples": [">=0.2.0", "^1.0.0", ">=0.2.0 <2.0.0"]
+        }
+      }
+    },
+    "main": {
+      "type": "string",
+      "description": "角色定义入口文件路径（相对于包根目录），默认 character.json",
+      "default": "character.json",
+      "$ref": "#/definitions/relativePackagePath"
+    },
+    "contributes": {
+      "type": "object",
+      "description": "包的贡献内容声明",
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "$ref": "#/definitions/relativePackagePath",
+          "description": "角色定义文件路径，优先级高于 main"
+        },
+        "workflows": {
+          "type": "array",
+          "description": "工作流文件路径列表（支持 glob 模式）",
+          "items": {
+            "$ref": "#/definitions/relativePackagePath"
+          }
+        },
+        "hooks": {
+          "$ref": "#/definitions/relativePackagePath",
+          "description": "Hooks 定义文件路径"
+        },
+        "themes": {
+          "type": "array",
+          "description": "主题配色文件路径列表",
+          "items": {
+            "$ref": "#/definitions/relativePackagePath"
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "依赖的其他角色包（可选，MVP 阶段不强制处理）",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "description": "商城元数据，用于搜索和推荐",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "角色来源作品",
+          "examples": ["Mushoku Tensei", "Original"]
+        },
+        "characterType": {
+          "type": "string",
+          "description": "角色类型",
+          "examples": ["teacher", "warrior", "engineer", "companion"]
+        },
+        "tags": {
+          "type": "array",
+          "description": "细分标签，用于搜索",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "ageRating": {
+          "type": "string",
+          "description": "年龄分级",
+          "enum": ["everyone", "13+", "16+", "18+"]
+        },
+        "preview": {
+          "type": "string",
+          "format": "uri",
+          "description": "预览图 URL（用于商城展示，非包内文件）"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "relativePackagePath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "相对于包根目录的路径。禁止绝对路径、Windows 盘符、..、HTTP URL。",
+      "not": {
+        "anyOf": [
+          { "pattern": "^/" },
+          { "pattern": "^\\\\" },
+          { "pattern": "^[a-zA-Z]:[\\\\/]" },
+          { "pattern": "^https?://" },
+          { "pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)" }
+        ]
+      }
+    }
+  }
+}

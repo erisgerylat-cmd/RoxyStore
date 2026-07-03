@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://roxycode.dev/schemas/scan-report.v1.json",
+  "title": "RoxyCode Character Package Scan Report",
+  "description": "安全扫描报告 v1.0 — 由 RoxyStore 安全扫描模块生成，随下载接口返回摘要，完整报告存入 security_scan_reports 表",
+  "type": "object",
+  "required": ["riskLevel", "score", "badges"],
+  "additionalProperties": false,
+  "properties": {
+    "riskLevel": {
+      "type": "string",
+      "enum": ["SAFE", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "整体风险等级，取所有规则命中的最高等级"
+    },
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "安全评分，100 分为满分，CRITICAL 直接为 0"
+    },
+    "badges": {
+      "type": "array",
+      "description": "安全徽章列表，前端直接渲染",
+      "items": {
+        "type": "string",
+        "enum": [
+          "PURE_CHARACTER",
+          "HAS_PROMPTS",
+          "HAS_WORKFLOWS",
+          "HAS_HOOKS",
+          "HAS_COMMAND_HOOKS",
+          "HAS_FILE_ACCESS",
+          "HAS_NETWORK_ACCESS",
+          "HAS_CUSTOM_TOOLS",
+          "BLOCKER",
+          "OFFICIAL_VERIFIED"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "hasHooks":     { "type": "boolean" },
+    "hasWorkflows": { "type": "boolean" },
+    "hasPrompts":   { "type": "boolean" },
+    "hasTools":     { "type": "boolean" },
+    "warnings": {
+      "type": "array",
+      "description": "需要向用户展示的具体风险说明，CLI 安装时展示",
+      "items": { "type": "string" }
+    },
+    "findings": {
+      "type": "array",
+      "description": "完整的扫描发现列表，仅在审核工作台展示",
+      "items": {
+        "$ref": "#/definitions/finding"
+      }
+    }
+  },
+  "definitions": {
+    "finding": {
+      "type": "object",
+      "required": ["rule", "severity", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "type": "string",
+          "description": "触发的规则名称",
+          "examples": ["COMMAND_HOOK_DETECTION", "ZIP_SLIP_DETECTION", "PROMPT_JAILBREAK_DETECTION"]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["SAFE", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
+        },
+        "message": { "type": "string" },
+        "evidence": {
+          "type": "string",
+          "description": "触发规则的证据片段"
+        },
+        "path": {
+          "type": "string",
+          "description": "涉及的包内文件路径"
+        }
+      }
+    }
+  }
+}

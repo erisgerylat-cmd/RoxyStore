@@ -1,0 +1,398 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://roxycode.dev/schemas/character.v1.json",
+  "title": "RoxyCode Character Definition",
+  "description": "character.json 规范 v1.0，与 RoxyCode CharacterSchema (src/aesthetic/character/CharacterSchema.ts) 对齐",
+  "type": "object",
+  "required": [
+    "id", "name", "nameEn", "title", "description", "personality",
+    "theme", "statusText", "splash", "easterEggs", "errorMessages",
+    "systemPromptPersona"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "角色唯一标识，kebab-case，建议与 manifest.name 保持一致",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "examples": ["roxy-sensei", "eris-warrior"]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "角色显示名称（可使用中文）"
+    },
+    "nameEn": {
+      "type": "string",
+      "minLength": 1,
+      "description": "角色英文名称"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "角色头衔/称号"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "角色简短描述"
+    },
+    "personality": {
+      "type": "string",
+      "minLength": 1,
+      "description": "性格描述"
+    },
+    "theme": {
+      "$ref": "#/definitions/theme"
+    },
+    "behavior": {
+      "$ref": "#/definitions/behavior"
+    },
+    "statusText": {
+      "$ref": "#/definitions/statusText"
+    },
+    "splash": {
+      "$ref": "#/definitions/splash"
+    },
+    "easterEggs": {
+      "$ref": "#/definitions/easterEggs"
+    },
+    "errorMessages": {
+      "$ref": "#/definitions/errorMessages"
+    },
+    "systemPromptPersona": {
+      "type": "string",
+      "minLength": 10,
+      "description": "注入 System Prompt 的角色人设描述，最少 10 个字符"
+    },
+    "companion": {
+      "$ref": "#/definitions/companion"
+    },
+    "custom": {
+      "type": "boolean",
+      "description": "是否为自定义角色（CLI 加载时自动设置，包内无需声明）"
+    },
+    "source": {
+      "type": "string",
+      "enum": ["builtin", "global", "project", "marketplace"],
+      "description": "角色来源（CLI 加载时自动设置）"
+    },
+    "packageInfo": {
+      "$ref": "#/definitions/packageInfo"
+    },
+    "assets": {
+      "$ref": "#/definitions/assets"
+    },
+    "extensions": {
+      "$ref": "#/definitions/extensions"
+    },
+    "i18n": {
+      "type": "object",
+      "description": "多语言覆盖，key 为 locale 代码（如 zh-CN），value 为内联对象或相对路径字符串",
+      "propertyNames": {
+        "pattern": "^[a-z]{2,3}(?:-[A-Z]{2})?$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          { "$ref": "#/definitions/i18nEntry" },
+          { "$ref": "#/definitions/relativePackagePath" }
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": { "type": "string" },
+        "characterType": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "ageRating": {
+          "type": "string",
+          "enum": ["everyone", "13+", "16+", "18+"]
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "description": "#RRGGBB 格式颜色值"
+    },
+    "relativePackagePath": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "anyOf": [
+          { "pattern": "^/" },
+          { "pattern": "^\\\\" },
+          { "pattern": "^[a-zA-Z]:[\\\\/]" },
+          { "pattern": "^https?://" },
+          { "pattern": "(^|[\\\\/])\\.\\.([\\\\/]|$)" }
+        ]
+      }
+    },
+    "templateString": {
+      "description": "支持 {file}、{cmd}、{current}、{total}、{desc} 占位符的模板字符串，CLI 运行时自动替换",
+      "type": "string",
+      "minLength": 1
+    },
+    "theme": {
+      "type": "object",
+      "required": ["primary", "secondary", "accent", "dim", "error", "success", "tagline"],
+      "additionalProperties": false,
+      "properties": {
+        "primary":   { "$ref": "#/definitions/hexColor" },
+        "secondary": { "$ref": "#/definitions/hexColor" },
+        "accent":    { "$ref": "#/definitions/hexColor" },
+        "dim":       { "$ref": "#/definitions/hexColor" },
+        "error":     { "$ref": "#/definitions/hexColor" },
+        "success":   { "$ref": "#/definitions/hexColor" },
+        "tagline":   { "$ref": "#/definitions/hexColor" }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "required": [
+        "explanationStyle", "reviewFocus", "riskPreference",
+        "preferredMode", "workflowBias", "responseRules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "explanationStyle": {
+          "type": "string",
+          "enum": ["concise", "structured", "teaching", "deep", "playful"],
+          "description": "解释风格"
+        },
+        "reviewFocus": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["correctness", "security", "performance", "maintainability", "testing", "ux", "learning"]
+          },
+          "description": "代码 review 关注点"
+        },
+        "riskPreference": {
+          "type": "string",
+          "enum": ["conservative", "balanced", "bold"],
+          "description": "风险偏好"
+        },
+        "preferredMode": {
+          "type": "string",
+          "enum": ["lite", "economic", "standard", "ultimate"],
+          "description": "偏好的 Agent 模式"
+        },
+        "workflowBias": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "工作流偏好描述"
+        },
+        "responseRules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "回复规则"
+        }
+      }
+    },
+    "statusText": {
+      "type": "object",
+      "required": [
+        "thinking", "analyzing", "planning", "executing",
+        "reading", "writing", "running",
+        "searching", "waiting", "done", "error", "step"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "thinking":  { "type": "string" },
+        "analyzing": { "type": "string" },
+        "planning":  { "type": "string" },
+        "executing": { "type": "string" },
+        "reading":   { "$ref": "#/definitions/templateString", "description": "支持 {file} 占位符" },
+        "writing":   { "$ref": "#/definitions/templateString", "description": "支持 {file} 占位符" },
+        "running":   { "$ref": "#/definitions/templateString", "description": "支持 {cmd} 占位符" },
+        "searching": { "type": "string" },
+        "waiting":   { "type": "string" },
+        "done":      { "type": "string" },
+        "error":     { "type": "string" },
+        "step":      { "$ref": "#/definitions/templateString", "description": "支持 {current}/{total}/{desc} 占位符" }
+      }
+    },
+    "splash": {
+      "type": "object",
+      "required": ["tagline", "welcome"],
+      "additionalProperties": false,
+      "properties": {
+        "asciiArt": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "启动画面 ASCII Art，每个元素为一行"
+        },
+        "tagline": { "type": "string" },
+        "welcome": { "type": "string" },
+        "tips": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "easterEggs": {
+      "type": "object",
+      "required": ["startup", "success", "error", "idle", "special"],
+      "additionalProperties": false,
+      "properties": {
+        "startup": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "success": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "error": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "idle": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "special": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "errorMessages": {
+      "type": "object",
+      "required": [
+        "generic", "networkError", "tokenLimit",
+        "toolFailed", "permissionDenied", "rateLimit", "contextOverflow"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "generic":          { "type": "string" },
+        "networkError":     { "type": "string" },
+        "tokenLimit":       { "type": "string" },
+        "toolFailed":       { "$ref": "#/definitions/templateString", "description": "支持 {tool} 占位符" },
+        "permissionDenied": { "type": "string" },
+        "rateLimit":        { "type": "string" },
+        "contextOverflow":  { "type": "string" }
+      }
+    },
+    "companion": {
+      "type": "object",
+      "required": ["name", "kind", "art", "idleLines", "thinkingLines", "successLines", "warningLines"],
+      "additionalProperties": false,
+      "properties": {
+        "name":          { "type": "string" },
+        "kind":          { "type": "string" },
+        "art":           { "type": "array", "items": { "type": "string" } },
+        "idleLines":     { "type": "array", "items": { "type": "string" } },
+        "thinkingLines": { "type": "array", "items": { "type": "string" } },
+        "successLines":  { "type": "array", "items": { "type": "string" } },
+        "warningLines":  { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "packageInfo": {
+      "type": "object",
+      "description": "由 CLI 安装后自动写入，包内无需声明",
+      "required": ["packageName", "version", "author", "installPath", "installedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "packageName": { "type": "string" },
+        "version":     { "type": "string" },
+        "author": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name":  { "type": "string" },
+            "email": { "type": "string" },
+            "url":   { "type": "string" }
+          }
+        },
+        "license":     { "type": "string" },
+        "repository":  { "type": "string" },
+        "installPath": { "type": "string" },
+        "installedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon":      { "$ref": "#/definitions/relativePackagePath" },
+        "avatar":    { "$ref": "#/definitions/relativePackagePath" },
+        "splashArt": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/relativePackagePath" }
+        },
+        "sprites": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "idle":     { "type": "array", "items": { "$ref": "#/definitions/relativePackagePath" } },
+            "thinking": { "type": "array", "items": { "$ref": "#/definitions/relativePackagePath" } },
+            "success":  { "type": "array", "items": { "$ref": "#/definitions/relativePackagePath" } },
+            "warning":  { "type": "array", "items": { "$ref": "#/definitions/relativePackagePath" } },
+            "error":    { "type": "array", "items": { "$ref": "#/definitions/relativePackagePath" } }
+          }
+        },
+        "sounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "notification": { "$ref": "#/definitions/relativePackagePath" },
+            "success":      { "$ref": "#/definitions/relativePackagePath" },
+            "error":        { "$ref": "#/definitions/relativePackagePath" }
+          }
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hooks": {
+          "$ref": "#/definitions/relativePackagePath",
+          "description": "Hooks 定义文件路径"
+        },
+        "workflows": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/relativePackagePath" },
+          "description": "工作流文件路径列表"
+        },
+        "prompts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "systemPrompt":       { "$ref": "#/definitions/relativePackagePath" },
+            "planPrompt":         { "$ref": "#/definitions/relativePackagePath" },
+            "verificationPrompt": { "$ref": "#/definitions/relativePackagePath" }
+          }
+        },
+        "tools": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/relativePackagePath" },
+          "description": "自定义工具定义文件（MVP 阶段不处理）"
+        }
+      }
+    },
+    "i18nEntry": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "name":        { "type": "string" },
+        "title":       { "type": "string" },
+        "description": { "type": "string" },
+        "personality": { "type": "string" }
+      }
+    }
+  }
+}

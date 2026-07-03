@@ -1,0 +1,102 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://roxycode.dev/schemas/character.json",
+  "title": "RoxyCode Character Definition",
+  "type": "object",
+  "required": ["id", "name", "displayName", "description"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$",
+      "minLength": 2,
+      "maxLength": 100
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "version": {
+      "type": "string"
+    },
+    "personality": {
+      "type": "object",
+      "properties": {
+        "traits": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "tone": { "type": "string" },
+        "formality": { "type": "string" }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "avatar": { "type": "string" },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "primary": { "type": "string" },
+            "secondary": { "type": "string" },
+            "background": { "type": "string" },
+            "text": { "type": "string" }
+          }
+        }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "explanationStyle": {
+          "type": "string",
+          "enum": ["concise", "detailed", "teaching", "structured"]
+        },
+        "reviewFocus": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "riskPreference": {
+          "type": "string",
+          "enum": ["conservative", "balanced", "bold"]
+        }
+      }
+    },
+    "greeting": {
+      "type": "string"
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "extensions": {
+      "type": "object",
+      "properties": {
+        "hooks": { "type": "string" },
+        "workflows": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "prompts": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "tools": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

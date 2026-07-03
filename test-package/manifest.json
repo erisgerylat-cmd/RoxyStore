@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0",
+  "name": "roxy-assistant",
+  "version": "1.0.0",
+  "displayName": "Roxy 助手",
+  "description": "一个友好的 AI 编程助手，专注于帮助开发者提高效率",
+  "author": {
+    "name": "RoxyCode Team",
+    "email": "team@roxycode.dev",
+    "url": "https://roxycode.dev"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/roxycode/roxy-assistant"
+  },
+  "keywords": ["assistant", "programming", "ai", "helper"],
+  "categories": ["professional", "teaching"],
+  "ageRating": "general",
+  "contributes": {
+    "character": "character.json"
+  },
+  "engines": {
+    "roxycode": ">=1.0.0"
+  }
+}

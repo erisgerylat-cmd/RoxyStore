@@ -1,0 +1,36 @@
+{
+  "$schema": "https://roxycode.dev/schemas/manifest.v1.json",
+  "name": "roxy-sensei",
+  "version": "1.2.0",
+  "displayName": "洛琪希老师",
+  "description": "来自《无职转生》的蓝发魔法师，温柔耐心的编程导师，适合中文初学者使用。",
+  "author": {
+    "name": "tanghao",
+    "email": "tanghao@example.com",
+    "url": "https://github.com/tanghao"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/roxycode/character-roxy-sensei"
+  },
+  "keywords": ["mushoku-tensei", "anime", "teacher", "chinese", "beginner-friendly"],
+  "categories": ["anime", "teaching"],
+  "engines": {
+    "roxycode": ">=0.2.0"
+  },
+  "main": "character.json",
+  "contributes": {
+    "character": "character.json",
+    "workflows": ["behaviors/workflows/code-review.yml"],
+    "hooks": "behaviors/hooks.json",
+    "themes": ["themes/terminal-colors.json"]
+  },
+  "metadata": {
+    "source": "Mushoku Tensei",
+    "characterType": "teacher",
+    "tags": ["blue-hair", "magic", "water-element"],
+    "ageRating": "everyone",
+    "preview": "https://example.com/roxy-preview.gif"
+  }
+}
